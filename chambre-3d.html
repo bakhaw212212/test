@@ -441,21 +441,34 @@ roomGroup.add(doorGroup);
 
 // Placard incrusté dans l'épaisseur du mur : aucune emprise au sol de la pièce.
 // La niche est repoussée hors du volume habitable (X négatif, derrière le mur) ;
-// seules les portes affleurent le mur à X≈0 (épaisseur de vantail négligeable).
+// seule la façade affleure le mur à X≈0 (épaisseur négligeable).
+// Façade plate à rainures horizontales et poignées coquilles (PAS de portes battantes,
+// d'après la photo réelle : panneau lisse sans vantaux ni poignées saillantes).
 const placardGroup = new THREE.Group();
 const pW = PLACARD.x1-PLACARD.x0, pD = PLACARD.z1-PLACARD.z0;
 const niche = box(pW, PLACARD.h, pD, M.placard);
 niche.position.set(-pW/2, PLACARD.h/2, PLACARD.z0 + pD/2);
 placardGroup.add(niche);
-for(let i=0;i<2;i++){
-  const doorPanel = box(PLACARD.doorDepth, PLACARD.h-6, pD/2-3, M.placard);
-  doorPanel.position.set(PLACARD.doorDepth/2, PLACARD.h/2, PLACARD.z0 + pD/4 + i*pD/2);
-  placardGroup.add(doorPanel);
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(1,1,16,8), M.placardTrim);
-  handle.rotation.x = Math.PI/2;
-  handle.position.set(PLACARD.doorDepth+1.5, PLACARD.h/2, PLACARD.z0 + (i===0?pD/2-6:pD/2+6));
-  placardGroup.add(handle);
+
+const facade = box(PLACARD.doorDepth, PLACARD.h - 2, pD - 2, M.placard);
+facade.position.set(PLACARD.doorDepth/2, PLACARD.h/2, PLACARD.z0 + pD/2);
+placardGroup.add(facade);
+
+const bandCount = 3;
+for(let i=1;i<bandCount;i++){
+  const grooveY = (PLACARD.h/bandCount)*i;
+  const groove = box(PLACARD.doorDepth+0.6, 0.6, pD-2, M.placardTrim);
+  groove.position.set(PLACARD.doorDepth/2, grooveY, PLACARD.z0 + pD/2);
+  placardGroup.add(groove);
 }
+for(let i=0;i<bandCount;i++){
+  const bandCenterY = (PLACARD.h/bandCount)*(i+0.5);
+  const shell = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 0.8, 16), M.placardTrim);
+  shell.rotation.x = Math.PI/2;
+  shell.position.set(PLACARD.doorDepth+0.4, bandCenterY, PLACARD.z0 + pD - 12);
+  placardGroup.add(shell);
+}
+
 const plinth = box(pW, 4, pD, M.placardTrim);
 plinth.position.set(-pW/2, 2, PLACARD.z0+pD/2);
 placardGroup.add(plinth);
