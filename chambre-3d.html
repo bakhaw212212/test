@@ -172,7 +172,7 @@
       <li><b>Hauteur sous plafond :</b> 250 cm (non mesurée).</li>
       <li><b>Profondeur de la pièce (murs gauche/droite) :</b> 312 cm retenu (mur droit : 60+130+122) — le mur gauche donnait 310 cm (150+160) ; écart de 2 cm attribué à l'arrondi de mesure manuscrite, sans conséquence.</li>
       <li><b>Largeur de porte :</b> 100 cm, déduite par soustraction (410 − 310) — non chiffrée directement sur le plan.</li>
-      <li><b>Fenêtre :</b> allège à 90 cm du sol, hauteur de fenêtre 120 cm (non mesurées, valeurs standards).</li>
+      <li><b>Fenêtre :</b> porte-fenêtre fixe (confirmé) — vitrage descendant presque jusqu'au sol (allège ≈ 2 cm), hauteur totale 208 cm ; seul le bandeau supérieur (45 cm) est réellement ouvrant, le grand vitrage du bas est fixe. Hauteur totale non mesurée, valeur standard.</li>
       <li><b>Hauteurs des meubles :</b> lit ≈ 55 cm, plateau du bureau ≈ 75 cm.</li>
       <li><b>Étagère :</b> le plan indique "76 × 147 cm" ; 147 cm de profondeur étant irréaliste, cette valeur a été réinterprétée comme la <b>hauteur</b> du meuble (type étagère cubes haute), avec une largeur de 76 cm et une profondeur estimée à 35 cm.</li>
       <li><b>Placard :</b> incrusté dans l'épaisseur du mur (confirmé) — aucune emprise au sol, seule la façade (portes) est visible sur le mur de gauche entre 150 et 310 cm depuis le coin haut-gauche, hauteur 160 cm.</li>
@@ -196,7 +196,7 @@
 const ROOM = { w:410, d:312, h:250 };
 const PLACARD = { x0:0, x1:60, z0:150, z1:310, h:160, doorDepth:3 };
 const DOOR = { x0:0, x1:100, h:200, leafThickness:4 };
-const WINDOW = { z0:60, z1:190, sill:90, height:120 };
+const WINDOW = { z0:60, z1:190, sill:2, height:208, openableHeight:45 };
 const WALL_T = 10;
 
 /* ---------------------------------------------------------------------
@@ -403,16 +403,42 @@ wallSeg(ROOM.w + WALL_T/2, WINDOW.sill + WINDOW.height + (ROOM.h-WINDOW.sill-WIN
 // Mur du bas (Z=ROOM.d) — segmenté pour la porte
 wallSeg(DOOR.x1 + (ROOM.w-DOOR.x1)/2, ROOM.h/2, ROOM.d + WALL_T/2, (ROOM.w-DOOR.x1) + WALL_T*1.5, ROOM.h, WALL_T);
 
-// Fenêtre : cadre + vitrage
+// Porte-fenêtre fixe : vitrage descendant presque jusqu'au sol, seule la partie
+// haute (bandeau ouvrant) est en réalité ouvrante — repérée par un ouvrant-battant
+// et une poignée, séparée du grand vitrage fixe par une traverse.
 const winFrame = new THREE.Group();
 const winW = WINDOW.z1 - WINDOW.z0;
-const fTop = box(WALL_T+2, 6, winW, M.windowFrame); fTop.position.set(ROOM.w, WINDOW.sill+WINDOW.height-3, (WINDOW.z0+WINDOW.z1)/2);
-const fBottom = box(WALL_T+2, 6, winW, M.windowFrame); fBottom.position.set(ROOM.w, WINDOW.sill+3, (WINDOW.z0+WINDOW.z1)/2);
-const fLeft = box(WALL_T+2, WINDOW.height, 6, M.windowFrame); fLeft.position.set(ROOM.w, WINDOW.sill+WINDOW.height/2, WINDOW.z0+3);
-const fRight = box(WALL_T+2, WINDOW.height, 6, M.windowFrame); fRight.position.set(ROOM.w, WINDOW.sill+WINDOW.height/2, WINDOW.z1-3);
-const fMid = box(WALL_T+1, 4, winW-12, M.windowFrame); fMid.position.set(ROOM.w, WINDOW.sill+WINDOW.height/2, (WINDOW.z0+WINDOW.z1)/2);
-const glass = box(2, WINDOW.height-14, winW-14, M.glass); glass.position.set(ROOM.w, WINDOW.sill+WINDOW.height/2, (WINDOW.z0+WINDOW.z1)/2);
-winFrame.add(fTop,fBottom,fLeft,fRight,fMid,glass);
+const winBottom = WINDOW.sill;
+const winTop = WINDOW.sill + WINDOW.height;
+const splitY = winTop - WINDOW.openableHeight;
+
+const fTop = box(WALL_T+2, 6, winW, M.windowFrame); fTop.position.set(ROOM.w, winTop-3, (WINDOW.z0+WINDOW.z1)/2);
+const fBottom = box(WALL_T+2, 6, winW, M.windowFrame); fBottom.position.set(ROOM.w, winBottom+3, (WINDOW.z0+WINDOW.z1)/2);
+const fLeft = box(WALL_T+2, WINDOW.height, 6, M.windowFrame); fLeft.position.set(ROOM.w, (winBottom+winTop)/2, WINDOW.z0+3);
+const fRight = box(WALL_T+2, WINDOW.height, 6, M.windowFrame); fRight.position.set(ROOM.w, (winBottom+winTop)/2, WINDOW.z1-3);
+// Traverse séparant le vitrage fixe (bas) de l'ouvrant (haut)
+const fSplit = box(WALL_T+1.5, 6, winW-12, M.windowFrame); fSplit.position.set(ROOM.w, splitY, (WINDOW.z0+WINDOW.z1)/2);
+winFrame.add(fTop, fBottom, fLeft, fRight, fSplit);
+
+// Grand vitrage fixe (bas)
+const glassFixed = box(2, splitY - winBottom - 10, winW-14, M.glass);
+glassFixed.position.set(ROOM.w, winBottom + (splitY-winBottom)/2 + 3, (WINDOW.z0+WINDOW.z1)/2);
+winFrame.add(glassFixed);
+
+// Bandeau ouvrant (haut) : sash fin (juste le pourtour, pas un pavé plein) + vitrage + poignée
+const openMidY = splitY + (winTop-splitY)/2;
+const opT = box(WALL_T+1, 4, winW-10, M.windowFrame); opT.position.set(ROOM.w, winTop-5, (WINDOW.z0+WINDOW.z1)/2);
+const opB = box(WALL_T+1, 4, winW-10, M.windowFrame); opB.position.set(ROOM.w, splitY+5, (WINDOW.z0+WINDOW.z1)/2);
+const opL = box(WALL_T+1, WINDOW.openableHeight-8, 4, M.windowFrame); opL.position.set(ROOM.w, openMidY, WINDOW.z0+5);
+const opR = box(WALL_T+1, WINDOW.openableHeight-8, 4, M.windowFrame); opR.position.set(ROOM.w, openMidY, WINDOW.z1-5);
+winFrame.add(opT, opB, opL, opR);
+const glassOpen = box(2, WINDOW.openableHeight-16, winW-20, M.glass);
+glassOpen.position.set(ROOM.w, openMidY, (WINDOW.z0+WINDOW.z1)/2);
+winFrame.add(glassOpen);
+const handle = box(2, 3, 14, M.windowFrame);
+handle.position.set(ROOM.w-3, splitY+7, (WINDOW.z0+WINDOW.z1)/2);
+winFrame.add(handle);
+
 roomGroup.add(winFrame);
 
 // Voilage (rideau, décoratif) — cylindre vertical (axe Y), arc partiel pour un pli drapé
